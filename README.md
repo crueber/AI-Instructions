@@ -1,13 +1,13 @@
 # AI Instructions
 
-The owner's baseline for a new repository, and the harness for an existing one.
+The owner's baseline for a new repository and product, and the harness for an existing one.
 
 - [REPO-BASELINE.md](REPO-BASELINE.md) is the instruction: files, both forge workflows, repository
-  settings, the agent rules, the make entry point, the self-check, and the greenfield and retrofit
-  orders.
+  settings, the agent rules, the make entry point, the self-check, the product baseline, and the
+  greenfield and retrofit orders.
 - [templates/](templates/) holds the files to copy into a new repository: the agent file, the license,
-  the code of conduct, the make entry point, the self-check script, and the CI, nightly and release
-  workflows for both forges.
+  the code of conduct, the product checklist, the make entry point, the self-check script, and the
+  CI, nightly and release workflows for both forges.
 
 ## Defaults
 
@@ -19,14 +19,20 @@ The owner's baseline for a new repository, and the harness for an existing one.
 - Entry point: `make`. Every standardized action is a target; scripts are implementation details.
 - Ask first: [templates/AGENTS.md](templates/AGENTS.md) tells the agent to ask the questions in its
   "Ask first" section before writing code.
+- Product surface: if it loads in a browser, copy
+  [templates/PRODUCT-CHECKLIST.md](templates/PRODUCT-CHECKLIST.md) and meet the twenty requirements
+  in §12 of the baseline before launch.
 
 ## Use it
 
 1. Read [REPO-BASELINE.md](REPO-BASELINE.md).
-2. Copy the contents of `templates/` into the new repository root, including the dotfiles.
+2. Copy the contents of `templates/` into the new repository root, including the dotfiles, but leave
+   `PRODUCT-CHECKLIST.md` out unless the product has a browser surface.
 3. Replace every `TODO` and `<!-- Replace ... -->` placeholder.
 4. Complete the project-specific files the baseline lists: README, CONTRIBUTING, SECURITY, docs/.
-5. Run `make check`.
+5. If it loads in a browser, copy `templates/PRODUCT-CHECKLIST.md`, fill in the answers, and wire
+   `make product-check`. The copy makes the gate require it.
+6. Run `make check`.
 
 ## This repository
 

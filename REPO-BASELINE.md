@@ -2,7 +2,8 @@
 
 What every new repository should contain on day one, and what an existing repository needs to be
 harnessed. Two modes: create it in order (§8), or retrofit it (§9). `scripts/check-repo.sh` enforces
-the file list in CI (§7).
+the file list in CI (§7). If the repository ships a browser surface, §12 makes the product complete
+as well.
 
 **Defaults**
 
@@ -17,6 +18,7 @@ the file list in CI (§7).
   is read-only to humans; the public workflows build and publish the release.
 - Entry point: `make`. Every standardized action is a target; scripts are implementation details.
 - Ask first: an agent that does not know an answer asks the owner before writing code (§5.2).
+- Product surface: copy `templates/PRODUCT-CHECKLIST.md` and meet §12 before launch.
 
 ## 1. The tree
 
@@ -29,7 +31,8 @@ SECURITY.md
 CHANGELOG.md
 CODE_OF_CONDUCT.md
 NOTICE                      # if you redistribute third-party work
-Makefile                    # the only entry point: dev / test / check / repo-check / ship
+PRODUCT-CHECKLIST.md        # if the product has a browser surface
+Makefile                    # the only entry point: dev / test / check / product-check / repo-check
 .env.example
 .editorconfig
 .gitattributes
@@ -72,7 +75,8 @@ tests/
 | `CHANGELOG.md` | yes | User-visible changes per version, with an Unreleased section. |
 | `CODE_OF_CONDUCT.md` | yes | Christopher Rueber's code of conduct, copied verbatim from `templates/CODE_OF_CONDUCT.md`. |
 | `NOTICE` | if redistributing | Third-party names, versions, licenses, URLs. |
-| `Makefile` | yes | The only entry point. `dev`, `test`, `check`, `repo-check`, `ship`; the same targets CI runs. |
+| `PRODUCT-CHECKLIST.md` | if browser surface | The twenty requirements and their standards, with the answers and the numbers. |
+| `Makefile` | yes | The only entry point. The targets in §6; the same targets CI runs. |
 | `.env.example` | yes | Every variable, safe defaults, no real secrets. |
 | `.editorconfig` | yes | Indent, charset, final newline. |
 | `.gitattributes` | yes | Line endings, binary types, generated files marked. |
@@ -182,6 +186,8 @@ point where it matters.
     supported version?
 11. Which checks must pass before merge, and who reviews?
 12. What must never happen? The owner's non-negotiables.
+13. If it loads in a browser: the public origin, who approves the legal text, the legal contact, the
+    analytics provider and property, the consent regime, and the spam protection allowed.
 
 Rules:
 
@@ -210,6 +216,9 @@ Rules:
 14. IDs and time come from the application. Short transactions. One writer where the store allows it.
 15. Every standardized action is a `make` target. Scripts are invoked only through make.
 16. The owner's defaults hold: MIT, `tea` for the development forge, `gh` for the public release.
+17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: legal pages, consent, no frontend
+    secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An unchecked required item
+    blocks the release.
 
 ### 5.4 Working rules
 
@@ -236,6 +245,7 @@ Ask before:
 - rotating, reading or printing secrets;
 - changing auth, permissions or the public contract;
 - force-pushing, moving a tag, publishing a release;
+- publishing or changing legal text, analytics, cookies or consent behavior;
 - adding a dependency with an unknown or copyleft license;
 - disabling or weakening a check.
 
@@ -246,6 +256,8 @@ Ask before:
 - Docs and generated files are current.
 - It works on the smallest supported screen or terminal, with the keyboard, offline, and on the
   oldest supported version.
+- A browser surface meets `PRODUCT-CHECKLIST.md` and records its performance and accessibility
+  numbers.
 - The recovery path is exercised if data changed.
 
 ### 5.7 Report format
@@ -262,8 +274,9 @@ Ask before:
   directly.
 - `make` with no target prints `help`, and `help` is the index of every target.
 - The standard targets: `dev`, `fmt`, `fmt-check`, `lint`, `test`, `test-slow`, `bench`, `build`,
-  `check`, `repo-check`, `release`, `publish`.
-- `check` is the gate. It runs format, lint, tests and `repo-check` in a fixed order.
+  `check`, `product-check`, `repo-check`, `release`, `publish`.
+- `check` is the gate. It runs format, lint, tests, `repo-check` and `product-check` in a fixed
+  order; `product-check` skips when there is no checklist and fails until it is wired when there is.
 - CI calls the same targets. It never calls a script that make does not expose.
 - A new script lands with a target in the same change.
 - Docs and `AGENTS.md` name targets, not script paths.
@@ -301,6 +314,8 @@ Run it on every push. An unchecked baseline drifts.
 8. Add `release.yml`. Cut a tag. Verify the artifacts and checksums.
 9. Add nightly when the full gate passes 15 minutes.
 10. Add the mirror workflow only when there is a public target.
+11. If it ships a browser surface, copy `templates/PRODUCT-CHECKLIST.md` to `PRODUCT-CHECKLIST.md`,
+    work §12, and wire `make product-check` before the first public deploy.
 
 ## 9. Retrofit order
 
@@ -312,6 +327,8 @@ Run it on every push. An unchecked baseline drifts.
 6. Add `docs/OPERATIONS.md` and `docs/DECISIONS/`.
 7. Add nightly. Move slow checks out of the gate.
 8. Delete checks and docs that no longer apply.
+9. If it ships a browser surface, copy `templates/PRODUCT-CHECKLIST.md`, fix what §12 requires, and
+   wire `make product-check`.
 
 ## 10. Optional by trigger
 
@@ -324,6 +341,7 @@ Run it on every push. An unchecked baseline drifts.
 | Security-sensitive | SAST, dependency review, signed commits, threat model |
 | Container | `Dockerfile`, `.dockerignore`, image scan, pinned base |
 | Library | Semver policy, API docs, deprecation policy |
+| Browser surface | `PRODUCT-CHECKLIST.md`, `make product-check`, §12 |
 
 ## 11. License hygiene
 
@@ -335,5 +353,57 @@ Run it on every push. An unchecked baseline drifts.
 - Never copy code from the internet without a license and attribution.
 - A license change applies forward only; note it in the changelog.
 
+## 12. Product baseline
+
+The earlier sections make the repository complete. This one makes the product complete. It applies
+to every repository that ships a browser surface: a web app, a marketing site, a docs site, a
+storefront, a dashboard, an Electron renderer.
+
+The canonical list is [templates/PRODUCT-CHECKLIST.md](templates/PRODUCT-CHECKLIST.md), copied into
+the repository as `PRODUCT-CHECKLIST.md`. It holds twenty requirements with their acceptance
+standards, the questions only the owner can answer, and the place to record the numbers:
+
+1. Privacy policy
+2. Terms & conditions
+3. Cookie consent banner
+4. Analytics setup
+5. Remove frontend secrets
+6. Enforce HTTPS
+7. Meta titles and descriptions
+8. Social preview image
+9. Favicon
+10. Sitemap and robots.txt
+11. Image alt text
+12. Image compression
+13. Page load speed check
+14. Color contrast fixes
+15. Mobile responsiveness
+16. Custom 404 page
+17. Broken link fixes
+18. Form validation
+19. Spam protection
+20. Single clear CTA
+
+Rules:
+
+- Legal text is owner-supplied. An agent never invents, paraphrases or copies a privacy policy or
+  terms from elsewhere; it drafts only when asked, marks unknowns as unknown, and records the
+  owner's approval before publishing. The approved text is versioned in the repository or its
+  declared source of truth.
+- Nothing secret ships to the browser. Only explicitly public configuration reaches the client;
+  privileged calls go through the server.
+- HTTPS is mandatory on every host: permanent redirect, HSTS, no mixed content, monitored renewal.
+- Consent precedes every non-essential script. No analytics, pixel or embed loads before an
+  affirmative choice where the law requires one, and the cookie inventory is written down.
+- The budgets are gates: LCP 2.5 s, INP 200 ms, CLS 0.1, WCAG 2.2 AA. Raising one needs a written
+  reason in the same change.
+- The automatable checks run as `make product-check` inside `make check` and CI, and in nightly when
+  slow: artifacts, links, Lighthouse, axe. The rest are recorded in the checklist.
+- A required item is done when it is checked against production, or marked `N/A` with a reason. An
+  unchecked required item is a release blocker.
+- Re-run the checklist for a new page, form, script or dependency, not only at launch. Read it top
+  to bottom against production before the first launch and after every redesign.
+
 A repository is harnessed when `repo-check` passes, the gate runs on every change, a release is
-reproducible from a tag, and `AGENTS.md` is true.
+reproducible from a tag, and `AGENTS.md` is true. A product is shippable when the checklist holds
+against production.

@@ -9,6 +9,7 @@
 - `make check`
 - `make build`
 - `make release`
+- `make product-check`
 - `make repo-check`
 
 ## Ask first
@@ -31,6 +32,8 @@ mark it unknown and stop at the point where it matters.
     supported version?
 11. Which checks must pass before merge, and who reviews?
 12. What must never happen? The owner's non-negotiables.
+13. If it loads in a browser: the public origin, who approves the legal text, the legal contact, the
+    analytics provider and property, the consent regime, and the spam protection allowed.
 
 Rules:
 
@@ -59,6 +62,9 @@ Rules:
 14. IDs and time come from the application. Short transactions. One writer where the store allows it.
 15. Every standardized action is a `make` target. Scripts are invoked only through make.
 16. The owner's defaults hold: MIT, `tea` for the development forge, `gh` for the public release.
+17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: legal pages, consent, no frontend
+    secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An unchecked required item
+    blocks the release.
 
 ## Working rules
 
@@ -85,6 +91,7 @@ Ask before:
 - rotating, reading or printing secrets;
 - changing auth, permissions or the public contract;
 - force-pushing, moving a tag, publishing a release;
+- publishing or changing legal text, analytics, cookies or consent behavior;
 - adding a dependency with an unknown or copyleft license;
 - disabling or weakening a check.
 
@@ -95,6 +102,8 @@ Ask before:
 - Docs and generated files are current.
 - It works on the smallest supported screen or terminal, with the keyboard, offline, and on the
   oldest supported version.
+- A browser surface meets `PRODUCT-CHECKLIST.md` and records its performance and accessibility
+  numbers.
 - The recovery path is exercised if data changed.
 
 ## Report format

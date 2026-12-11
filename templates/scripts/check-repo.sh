@@ -13,6 +13,14 @@ done
 
 grep -q "MIT License" LICENSE || fail "LICENSE is not the MIT text"
 
+# The social card render ships with its source.
+if [ -f assets/social/card.svg ]; then
+  need assets/social/card.png
+fi
+if [ -f assets/social/card.png ]; then
+  need assets/social/card.svg
+fi
+
 for f in .github/workflows/*.yml .forgejo/workflows/*.yml; do
   [ -e "$f" ] || continue
   grep -q "^jobs:" "$f" || fail "$f has no jobs:"

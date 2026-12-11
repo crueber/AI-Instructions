@@ -5,12 +5,23 @@
 ## Commands
 
 - `make dev`
+- `make fmt`
+- `make fmt-check`
+- `make lint`
 - `make test`
-- `make check`
+- `make test-slow`
+- `make bench`
 - `make build`
-- `make release`
+- `make check`
 - `make product-check`
 - `make repo-check`
+- `make social-card`
+- `make site`
+- `make api`
+- `make mcp`
+- `make cli`
+- `make release`
+- `make publish`
 
 ## Ask first
 
@@ -20,7 +31,8 @@ mark it unknown and stop at the point where it matters.
 
 1. What is the product, who is it for, and what is explicitly out of scope?
 2. What is canonical, and what may write it? Where do exports, mirrors and indexes come from?
-3. Who are the principals (people, services, keys), how do they prove identity, and what may each do?
+3. Who are the principals (people, services, keys), how do they prove identity (OIDC issuer; no
+   local accounts), and what may each do?
 4. What is public and versioned, and which changes may break?
 5. Where does data live, and how is it backed up, restored, migrated and deleted?
 6. Which three to five budgets matter (latency, size, memory, cost, dependencies), and what are the
@@ -32,8 +44,13 @@ mark it unknown and stop at the point where it matters.
     supported version?
 11. Which checks must pass before merge, and who reviews?
 12. What must never happen? The owner's non-negotiables.
-13. If it loads in a browser: the public origin, who approves the legal text, the legal contact, the
-    analytics provider and property, the consent regime, and the spam protection allowed.
+13. If it loads in a browser: the public origin, whether it collects personal data or has accounts,
+    the analytics provider and property, the consent regime, and the spam protection allowed. Legal
+    pages default to none; name who approves them and the legal contact only when they exist.
+14. If it needs accounts: which OIDC provider is the reference (default Passage), who owns the client
+    registration, and which claims map to roles?
+15. Which agent surfaces does it need: MCP required, API where remote clients exist, CLI where
+    operators or bulk work exist, and which operations may an agent call with which scopes?
 
 Rules:
 
@@ -62,9 +79,15 @@ Rules:
 14. IDs and time come from the application. Short transactions. One writer where the store allows it.
 15. Every standardized action is a `make` target. Scripts are invoked only through make.
 16. The owner's defaults hold: MIT, `tea` for the development forge, `gh` for the public release.
-17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: legal pages, consent, no frontend
-    secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An unchecked required item
-    blocks the release.
+17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: the legal pages that apply,
+    consent, no frontend secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An
+    unchecked required item blocks the release.
+18. Presentation is generated, not redrawn: one icon master, one card source, one set of screenshots.
+    The README leads with the card and the site is built from the same copy.
+19. Accounts are OIDC only. No local password, hash, reset flow or MFA secret exists; the principal
+    is `(iss, sub)` and any local user row is a projection keyed by it.
+20. Agent surfaces call the same operation layer as the UI: the API contract where one exists, an MCP
+    server and a CLI over it. No agent-only path around authorization.
 
 ## Working rules
 
@@ -80,6 +103,10 @@ Rules:
 - Update the docs and the decision record in the same change.
 - Add a test that fails without the change.
 - Never call a failure flaky. Find the assumption.
+- Never store a credential. Accounts are OIDC only; a password column, reset flow or local MFA is a
+  defect to remove, not a feature to extend.
+- Build the agent surfaces on the declared operation layer where each applies; keep one
+  authorization model and one audit trail.
 - Do not push to the main line, tag, release or force-push unless explicitly asked.
 - Report: commits, before/after numbers, what you saw, what is unverified.
 
@@ -92,6 +119,9 @@ Ask before:
 - changing auth, permissions or the public contract;
 - force-pushing, moving a tag, publishing a release;
 - publishing or changing legal text, analytics, cookies or consent behavior;
+- adding local accounts, passwords, MFA or a second identity store;
+- widening an agent surface beyond what the UI may do, or adding a tool that writes outside the
+  operation layer;
 - adding a dependency with an unknown or copyleft license;
 - disabling or weakening a check.
 
@@ -104,6 +134,11 @@ Ask before:
   oldest supported version.
 - A browser surface meets `PRODUCT-CHECKLIST.md` and records its performance and accessibility
   numbers.
+- The README leads with the current social card and current screenshots, the developer section below
+  the rule is true, and the Pages site is rebuilt when what the user sees changes.
+- Accounts are OIDC only, tested against Passage and one other issuer; no local credential exists.
+- The MCP server, and the API and CLI where present, pass one end-to-end call each against the mock
+  issuer, with the same authorization as the UI.
 - The recovery path is exercised if data changed.
 
 ## Report format

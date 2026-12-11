@@ -9,6 +9,9 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
 - Legal text, the consent position and the analytics choice are owner decisions. Never invent,
   paraphrase or copy a policy; draft only when asked and record the owner's approval.
 - Re-run the list for a new page, form, script or dependency, not only at launch.
+- Accounts are OIDC only; a signup form that collects a password fails the checklist.
+- Every operation the UI can perform is available to an agent through MCP, with the same
+  authorization (a static read-only site records the exception in an ADR).
 
 ## Answers
 
@@ -17,10 +20,15 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
 | Public origin | TODO |
 | Product in one sentence | TODO |
 | Primary call to action | TODO |
-| Owner who approves legal text | TODO |
-| Legal contact address | TODO |
-| Analytics provider and property | TODO |
-| Consent regime (EEA/UK, US state, other) | TODO |
+| Collects personal data, accounts or payments | TODO |
+| OIDC issuer(s); Passage is the reference | none unless accounts exist |
+| Agent surfaces: API / MCP / CLI | TODO |
+| Privacy policy URL | none |
+| Terms URL | none |
+| Owner who approves legal text (when published) | TODO |
+| Legal contact address (when published) | TODO |
+| Analytics provider and property | none |
+| Consent regime (EEA/UK, US state, other) | none; essential only |
 | Cookie inventory owner | TODO |
 | Spam protection in use | TODO |
 | Oldest supported browser and screen | TODO |
@@ -29,23 +37,27 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
 
 ## Legal and trust
 
-1. [ ] **Privacy policy.** Published at a stable URL (`/privacy`), linked from every page footer and
-   every form that collects data.
+1. [ ] **Privacy policy.** Default: none. Required when the product collects personal data, has
+   accounts, takes payments, runs analytics or embeds third parties; then published at a stable URL
+   (`/privacy`) and linked from every page footer and every form that collects data. Record `N/A —
+   no collection` while the default holds.
    - Names each collection: forms, server logs, cookies, analytics, payments, third-party embeds.
    - States purpose, retention, processors, user rights and how to exercise them, the contact
      address, the effective date, and how changes are announced.
    - Matches what the site does. Every script, cookie and form appears in it.
    - Owner-approved. Unknowns are marked unknown, not guessed.
 
-2. [ ] **Terms & conditions.** Published at a stable URL (`/terms`), linked from the footer and at
-   signup or checkout.
+2. [ ] **Terms & conditions.** Default: none. Required when there are accounts, payments or
+   acceptable-use rules the user must accept; then published at a stable URL (`/terms`), linked from
+   the footer and at signup or checkout. Record `N/A — no accounts, payments or acceptable-use rules`
+   while the default holds.
    - Covers use, accounts, acceptable use, payments and refunds where they exist, IP, liability,
      termination, governing law and contact.
    - Owner-approved, and reviewed by counsel when the product takes money or handles regulated data.
 
-3. [ ] **Cookie consent banner.** Preceded by a written cookie inventory: essential only, or
-   essential plus non-essential.
-   - Essential only: no banner, and the privacy policy says so.
+3. [ ] **Cookie consent banner.** Default: essential only, and no banner. Preceded by a written
+   cookie inventory.
+   - Essential only: no banner; when a privacy policy exists, it says so.
    - Non-essential: nothing non-essential loads before an affirmative choice where the regime
      requires opt-in. Where it requires opt-out, the opt-out is as easy as the opt-in and honored.
      Reject is never harder than accept.
@@ -53,10 +65,11 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
      changeable from a footer link.
    - No pre-ticked boxes, no accept-only banner, no accept-to-continue wall in front of optional
      scripts.
-   - Verified in a fresh profile: the banner appears, deny loads no analytics, the choice persists.
+   - Verified in a fresh profile: when a banner exists, it appears, deny loads no analytics, and the
+     choice persists; when none exists, no non-essential script loads.
 
-4. [ ] **Analytics setup.** One provider and property, named here and in the privacy policy, owned
-   by a named person.
+4. [ ] **Analytics setup.** Default: none. When one exists: a single provider and property, named
+   here and in the privacy policy, owned by a named person.
    - Consent-gated where required; no personal data in URLs, event names or properties; no
      duplicate tags.
    - Tracks page views plus the three to five actions that matter, including the CTA conversion,
@@ -73,6 +86,8 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
    - Scan `dist/`, `build/` and the static bundle for secret patterns and scan git history; rotate
      anything exposed; add the scanner to CI.
    - `.env` is ignored and `.env.example` holds no real values.
+   - Accounts are OIDC only: the client secret, when used, is server-side, PKCE is used, and no
+     password field, hash, reset flow or local MFA exists in the frontend, the API or storage.
 
 6. [ ] **Enforce HTTPS.** HTTP redirects permanently (301) to HTTPS on every host and path.
    - HSTS is set (`max-age=31536000`), with `includeSubDomains` only when every subdomain is HTTPS,
@@ -95,12 +110,17 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
 
 8. [ ] **Social preview image.** A 1200x630 default image with an absolute URL, under about 300 KB,
    legible at thumbnail size, with text inside the safe margins.
+   - Built from the icon master, never a one-off: `assets/social/card.svg` is the source (its mark
+     comes from `assets/brand/icon.svg`) and `make social-card` renders the PNG.
+   - The GitHub repository social preview is exported at 1280x640 from the same source.
    - Per-page images where the page deserves one.
-   - `og:image`, `og:title`, `og:description`, `og:url` and `twitter:card=summary_large_image` are
-     set and verified with the platforms' preview tools after deploy.
+   - `og:image` with its width and height, `og:image:alt`, `og:title`, `og:description`, `og:url`
+     and `twitter:card=summary_large_image` are set and verified with the platforms' preview tools
+     after deploy; bump the image URL when the card changes.
 
-9. [ ] **Favicon.** `favicon.svg`, a 32x32 `favicon.ico` fallback, a 180x180 `apple-touch-icon.png`
-   and a 512x512 maskable icon in `site.webmanifest`.
+9. [ ] **Favicon.** Generated from `assets/brand/icon.svg`, never drawn per size: `favicon.svg`, a
+   32x32 `favicon.ico` fallback, a 180x180 `apple-touch-icon.png` and a 512x512 maskable icon in
+   `site.webmanifest`.
    - Legible at 16 px on light and dark browser chrome; no transparent halo.
    - Served from the root and referenced in `<head>`.
 
@@ -184,23 +204,32 @@ web app, a marketing site, a docs site, a storefront, a dashboard, an Electron r
     and visually dominant over secondary actions.
     - It states what happens next and any cost or commitment; no competing primary buttons; no dead
       ends.
-    - The conversion event matches the CTA and is tracked (item 4). Measure before testing
-      alternatives.
+    - The conversion event matches the CTA and is tracked (item 4) when analytics is in use. Measure
+      before testing alternatives.
 
 ## Verify
 
-- Automate what CI can: static files, links, Lighthouse, axe. Put them in `make product-check`,
-  which `make check` runs.
-- Check by hand what needs eyes: legal accuracy, consent behavior, social previews, the 404 status,
-  a real phone, a real spam attempt, the production analytics report.
+- Automate what CI can: static files, links, Lighthouse, axe, the OIDC login against a mock issuer,
+  one MCP tool call and one CLI command. Put them in `make product-check` or the test suite, which
+  `make check` runs.
+- Check by hand what needs eyes: legal accuracy when pages exist, consent behavior, social previews,
+  the 404 status, a real phone, a real spam attempt, the analytics report when analytics is in use,
+  and the README and site in their rendered form.
 - Record the date, the numbers and the commit in this file. Repeat at launch, after a redesign, and
   before a release that touches the surface.
 
 ## Launch gate
 
 - Every required item is checked or marked `N/A` with a reason.
-- The owner approved the privacy policy, the terms and the consent position.
+- The owner approved the consent position; the privacy policy and the terms are either published or
+  marked `N/A` with the reason.
+- The README leads with the current card and screenshots, and the site is built from the same
+  source.
 - HTTPS and HSTS are live, and the built frontend contains no secret.
-- The production analytics report shows the CTA conversion.
+- When analytics is in use, the production analytics report shows the CTA conversion.
+- When accounts exist, sign-in is OIDC only: no password field, hash, reset flow or local MFA; the
+  flow works against Passage and one other issuer, and the client secret, when used, is server-side.
+- If the app has an agent surface, one MCP tool call and one CLI command pass against the mock
+  issuer with the same authorization as the UI.
 - Lighthouse and axe meet the lab budgets against the production URL, and field data meets LCP, INP
   and CLS.

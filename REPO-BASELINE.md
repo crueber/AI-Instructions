@@ -3,7 +3,7 @@
 What every new repository should contain on day one, and what an existing repository needs to be
 harnessed. Two modes: create it in order (§8), or retrofit it (§9). `scripts/check-repo.sh` enforces
 the file list in CI (§7). If the repository ships a browser surface, §12 makes the product complete
-as well.
+and §13 makes it presentable. §14 makes accounts OIDC-only and §15 makes the product agent-ready.
 
 **Defaults**
 
@@ -19,6 +19,19 @@ as well.
 - Entry point: `make`. Every standardized action is a target; scripts are implementation details.
 - Ask first: an agent that does not know an answer asks the owner before writing code (§5.2).
 - Product surface: copy `templates/PRODUCT-CHECKLIST.md` and meet §12 before launch.
+- Legal pages: none by default. A single-tenant product with no accounts, no forms, no payments, no
+  analytics, no third-party embeds and no acceptable-use rules the user must accept publishes
+  neither a privacy policy nor terms. The privacy policy applies when the product collects personal
+  data, has accounts, takes payments, runs analytics or embeds third parties; the terms when there
+  are accounts, payments or acceptable-use rules the user must accept. The owner decides and records
+  which (§12).
+- Presentation: the icon is chosen once, the social card is built from it, the README is written
+  around the card, and the Pages site is built when the product works (§13).
+- Accounts: OIDC only, never local. No password, hash, reset flow, invite that sets a password or
+  local MFA secret. Passage is the reference provider; any standards-compliant OIDC issuer works
+  through the same code path (§14).
+- Agent surface: a full MCP server, a versioned API where remote or scripted use exists, and a CLI
+  where it fits, all over the same operation layer and authorization as the UI (§15).
 
 ## 1. The tree
 
@@ -32,7 +45,8 @@ CHANGELOG.md
 CODE_OF_CONDUCT.md
 NOTICE                      # if you redistribute third-party work
 PRODUCT-CHECKLIST.md        # if the product has a browser surface
-Makefile                    # the only entry point: dev / test / check / product-check / repo-check
+Makefile                    # the only entry point: dev / test / check / product-check / repo-check;
+                            # social-card and site render the presentation
 .env.example
 .editorconfig
 .gitattributes
@@ -43,6 +57,12 @@ docs/
   OPERATIONS.md
   DECISIONS/0001-....md
   PLANS/0001-....md         # when an initiative needs one
+assets/                     # if public product
+  brand/icon.svg            # the master; every icon and the card's mark come from it
+  social/card.svg           # source of the 1200x630 card
+  social/card.png           # rendered by make social-card
+  screenshots/              # current UI, 2x and compressed
+site/                       # GitHub Pages marketing site, once the product works
 .github/
   workflows/ci.yml
   workflows/release.yml
@@ -67,7 +87,7 @@ tests/
 
 | Path | Required | Minimum content |
 |---|---|---|
-| `README.md` | yes | What it is, who it is for, how to run, how to verify, status. Test on a clean machine. |
+| `README.md` | yes | What it is, who it is for, how to run, how to verify, status. Card and screenshots first, developer section below the rule (§13.3). Test on a clean machine. |
 | `LICENSE` | yes | MIT, copyright Christopher Rueber. Copy `templates/LICENSE`; any other license is an explicit decision. |
 | `AGENTS.md` | yes | The rules in §5. |
 | `CONTRIBUTING.md` | yes | Setup, gate, commit rules, review expectations, decision process. |
@@ -76,16 +96,20 @@ tests/
 | `CODE_OF_CONDUCT.md` | yes | Christopher Rueber's code of conduct, copied verbatim from `templates/CODE_OF_CONDUCT.md`. |
 | `NOTICE` | if redistributing | Third-party names, versions, licenses, URLs. |
 | `PRODUCT-CHECKLIST.md` | if browser surface | The twenty requirements and their standards, with the answers and the numbers. |
+| `assets/brand/icon.svg` | if public product | The icon master. Favicons, app icons and the card's mark are generated from it (§13.1). |
+| `assets/social/card.svg` | if public product | Source of the 1200x630 card; `card.png` is rendered by `make social-card` and committed (§13.2). |
+| `assets/screenshots/` | if public product | Current screenshots of the shipped UI, 2x and compressed, used by the README and the site (§13.3). |
+| `site/` | if marketing site | Static Pages site: landing, support, changelog, 404, and legal pages only when they apply (§13.4). |
 | `Makefile` | yes | The only entry point. The targets in §6; the same targets CI runs. |
-| `.env.example` | yes | Every variable, safe defaults, no real secrets. |
+| `.env.example` | yes | Every variable, safe defaults, no real secrets. OIDC issuer, client, redirect and scopes when accounts exist. |
 | `.editorconfig` | yes | Indent, charset, final newline. |
 | `.gitattributes` | yes | Line endings, binary types, generated files marked. |
 | `.gitignore` | yes | Build output, dependencies, local config, secret files. |
 | `.dockerignore` | if container | Build context exclusions. |
 | Toolchain pin | yes | `go.mod`, `.nvmrc`, `.python-version`, `rust-toolchain.toml`, or `.tool-versions`. |
 | Lockfiles | yes | One per ecosystem, committed. |
-| `docs/ARCHITECTURE.md` | yes | Shape, request lifecycle, storage, trust boundary, dependency direction. |
-| `docs/OPERATIONS.md` | yes | Install, configure, back up, restore, upgrade, roll back, monitor. |
+| `docs/ARCHITECTURE.md` | yes | Shape, request lifecycle, storage, trust boundary, dependency direction, the OIDC flow, and the API/MCP/CLI surfaces. |
+| `docs/OPERATIONS.md` | yes | Install, configure, back up, restore, upgrade, roll back, monitor, rotate the OIDC client secret. |
 | `docs/DECISIONS/0001-*.md` | yes | The first ADR: the stack, and why. |
 | `docs/PLANS/*.md` | when needed | Scope, phases, gates, rejected alternatives, what is unverified. |
 | `.github/PULL_REQUEST_TEMPLATE.md` | if contributors | What changed, why, how it was verified, what is unverified. |
@@ -111,10 +135,11 @@ a diff check.
 | `release.yml` | both | tag `v*` | build from the tag, checksums, publish |
 | `publish-github.yml` | Forgejo | dispatch | rewrite the tree, run the gate, push the public mirror |
 | `docker-image.yml` | GitHub | tag `v*` | build and push the image |
-| `pages.yml` | GitHub | push to main | docs or landing site |
+| `pages.yml` | GitHub | push to main, dispatch | build `site/` and deploy it from the artifact; only after primary functionality is complete (§13.4) |
 
 The templates ship `ci.yml`, `nightly.yml` and `release.yml` for both forges. Add the optional mirror,
-image and pages workflows when their triggers apply.
+image and pages workflows when their triggers apply. `pages.yml` is a §13.4 trigger: it waits for
+primary functionality, never the first commit.
 
 Rules:
 
@@ -157,7 +182,7 @@ A ready copy is in `templates/AGENTS.md` of
 ### 5.1 Structure
 
 - Three lines: what the repo is, the stack, where the docs live.
-- Commands: `dev`, `test`, `check`, `repo-check`.
+- Commands: the standard targets in §6.
 - Questions: the decisions only the owner can answer.
 - Invariants: the rules that settle arguments.
 - Working rules: how to change the repo.
@@ -173,7 +198,8 @@ point where it matters.
 
 1. What is the product, who is it for, and what is explicitly out of scope?
 2. What is canonical, and what may write it? Where do exports, mirrors and indexes come from?
-3. Who are the principals (people, services, keys), how do they prove identity, and what may each do?
+3. Who are the principals (people, services, keys), how do they prove identity (OIDC issuer; no
+   local accounts), and what may each do?
 4. What is public and versioned, and which changes may break?
 5. Where does data live, and how is it backed up, restored, migrated and deleted?
 6. Which three to five budgets matter (latency, size, memory, cost, dependencies), and what are the
@@ -186,8 +212,13 @@ point where it matters.
     supported version?
 11. Which checks must pass before merge, and who reviews?
 12. What must never happen? The owner's non-negotiables.
-13. If it loads in a browser: the public origin, who approves the legal text, the legal contact, the
-    analytics provider and property, the consent regime, and the spam protection allowed.
+13. If it loads in a browser: the public origin, whether it collects personal data or has accounts,
+    the analytics provider and property, the consent regime, and the spam protection allowed. Legal
+    pages default to none; name who approves them and the legal contact only when they exist.
+14. If it needs accounts: which OIDC provider is the reference (default Passage), who owns the client
+    registration, and which claims map to roles?
+15. Which agent surfaces does it need: MCP required, API where remote clients exist, CLI where
+    operators or bulk work exist, and which operations may an agent call with which scopes?
 
 Rules:
 
@@ -216,9 +247,15 @@ Rules:
 14. IDs and time come from the application. Short transactions. One writer where the store allows it.
 15. Every standardized action is a `make` target. Scripts are invoked only through make.
 16. The owner's defaults hold: MIT, `tea` for the development forge, `gh` for the public release.
-17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: legal pages, consent, no frontend
-    secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An unchecked required item
-    blocks the release.
+17. A browser surface meets `PRODUCT-CHECKLIST.md` before release: the legal pages that apply,
+    consent, no frontend secrets, HTTPS, discovery, speed, accessibility and one clear CTA. An
+    unchecked required item blocks the release.
+18. Presentation is generated, not redrawn: one icon master, one card source, one set of screenshots.
+    The README leads with the card and the site is built from the same copy.
+19. Accounts are OIDC only. No local password, hash, reset flow or MFA secret exists; the principal
+    is `(iss, sub)` and any local user row is a projection keyed by it.
+20. Agent surfaces call the same operation layer as the UI: the API contract where one exists, an MCP
+    server and a CLI over it. No agent-only path around authorization.
 
 ### 5.4 Working rules
 
@@ -234,6 +271,10 @@ Rules:
 - Update the docs and the decision record in the same change.
 - Add a test that fails without the change.
 - Never call a failure flaky. Find the assumption.
+- Never store a credential. Accounts are OIDC only; a password column, reset flow or local MFA is a
+  defect to remove, not a feature to extend.
+- Build the agent surfaces on the declared operation layer where each applies; keep one
+  authorization model and one audit trail.
 - Do not push to the main line, tag, release or force-push unless explicitly asked.
 - Report: commits, before/after numbers, what you saw, what is unverified.
 
@@ -246,6 +287,9 @@ Ask before:
 - changing auth, permissions or the public contract;
 - force-pushing, moving a tag, publishing a release;
 - publishing or changing legal text, analytics, cookies or consent behavior;
+- adding local accounts, passwords, MFA or a second identity store;
+- widening an agent surface beyond what the UI may do, or adding a tool that writes outside the
+  operation layer;
 - adding a dependency with an unknown or copyleft license;
 - disabling or weakening a check.
 
@@ -258,6 +302,11 @@ Ask before:
   oldest supported version.
 - A browser surface meets `PRODUCT-CHECKLIST.md` and records its performance and accessibility
   numbers.
+- The README leads with the current social card and current screenshots, the developer section below
+  the rule is true, and the Pages site is rebuilt when what the user sees changes.
+- Accounts are OIDC only, tested against Passage and one other issuer; no local credential exists.
+- The MCP server, and the API and CLI where present, pass one end-to-end call each against the mock
+  issuer, with the same authorization as the UI.
 - The recovery path is exercised if data changed.
 
 ### 5.7 Report format
@@ -274,11 +323,17 @@ Ask before:
   directly.
 - `make` with no target prints `help`, and `help` is the index of every target.
 - The standard targets: `dev`, `fmt`, `fmt-check`, `lint`, `test`, `test-slow`, `bench`, `build`,
-  `check`, `product-check`, `repo-check`, `release`, `publish`.
+  `check`, `product-check`, `repo-check`, `social-card`, `site`, `api`, `mcp`, `cli`, `release`,
+  `publish`.
 - `check` is the gate. It runs format, lint, tests, `repo-check` and `product-check` in a fixed
   order; `product-check` skips when there is no checklist and fails until it is wired when there is.
 - CI calls the same targets. It never calls a script that make does not expose.
 - A new script lands with a target in the same change.
+- `social-card` renders the committed `assets/social/card.png` from its source; `site` builds the
+  Pages artifact from `site/`. `repo-check` fails when the card render is missing (§13).
+- `api`, `mcp` and `cli` run the agent surfaces locally against the development issuer (§15). `api`
+  is absent when the app has no HTTP API; `mcp` and `cli` are absent only when an ADR records that
+  the app has none.
 - Docs and `AGENTS.md` name targets, not script paths.
 - Targets fail closed, print what they are doing, and work from any subdirectory.
 
@@ -293,13 +348,17 @@ Ask before:
 - the local gate and the CI gate use the same commands;
 - `AGENTS.md` contains the invariants, working rules and definition of done;
 - generated files are current;
+- no local credential store, password hash, reset flow or MFA secret exists; OIDC is the only sign-in
+  path;
+- every MCP tool and CLI command maps to a declared operation, and the API contract is current;
 - no secret pattern appears in the tree;
 - lockfiles exist and are current;
 - documentation links and examples resolve;
 - every `CODEOWNERS` path exists;
 - every dependency is on the allow-list and has a known license.
 
-Run it on every push. An unchecked baseline drifts.
+Run it on every push. An unchecked baseline drifts. The starter in `templates/scripts/check-repo.sh`
+covers presence and workflow shape; extend it to the full list above.
 
 ## 8. Greenfield order
 
@@ -316,6 +375,16 @@ Run it on every push. An unchecked baseline drifts.
 10. Add the mirror workflow only when there is a public target.
 11. If it ships a browser surface, copy `templates/PRODUCT-CHECKLIST.md` to `PRODUCT-CHECKLIST.md`,
     work §12, and wire `make product-check` before the first public deploy.
+12. Choose the icon once (§13.1): `assets/brand/icon.svg`, the brand ADR, and every favicon generated
+    from it.
+13. Build the social card (§13.2), then write the README in the §13.3 order: card and screenshots
+    above the rule, developer section below it.
+14. When primary functionality is complete and a version is tagged, build `site/` and `pages.yml`
+    (§13.4), and run `make product-check` against the deployed origin.
+15. If it needs accounts, add OIDC-only sign-in before any user table or signup form (§14). Test
+    Passage first, then one other issuer.
+16. Add the API where the app has remote or scripted use, the MCP server and the CLI over the same
+    operation layer (§15); wire `make api`, `make mcp` and `make cli`.
 
 ## 9. Retrofit order
 
@@ -329,13 +398,24 @@ Run it on every push. An unchecked baseline drifts.
 8. Delete checks and docs that no longer apply.
 9. If it ships a browser surface, copy `templates/PRODUCT-CHECKLIST.md`, fix what §12 requires, and
    wire `make product-check`.
+10. Choose the icon master and generate the favicon set from it (§13.1); then build the social card
+    (§13.2).
+11. Rewrite the README in the §13.3 order. When the core path is complete, build the Pages site
+    (§13.4) and run the checklist against the deployed origin.
+12. If accounts exist, replace the local credential code with OIDC-only sign-in and delete the
+    password columns and flows in the same change (§14). Test Passage first.
+13. Add the API where the app has remote or scripted use, the MCP server and the CLI over the
+    operation layer; remove any second authorization path (§15).
 
 ## 10. Optional by trigger
 
 | Trigger | Add |
 |---|---|
 | Second contributor | `CODEOWNERS`, PR template, required review |
-| Public distribution | `NOTICE`, signed releases, mirror workflow, pages |
+| Public distribution | `NOTICE`, signed releases, mirror workflow, icon master, social card, marketing README (§13) |
+| Core path complete | GitHub Pages marketing site, `pages.yml` (§13.4) |
+| Accounts | OIDC-only sign-in, no local credential code (§14) |
+| Agent or automation use | MCP server, `make mcp`; API where remote clients exist; CLI when operators or bulk work exist (§15) |
 | Long-lived data | Backup and restore drill, migration checksums, upgrade rehearsal |
 | Compliance | Audit log, data map, retention policy, access review |
 | Security-sensitive | SAST, dependency review, signed commits, threat model |
@@ -370,8 +450,8 @@ standards, the questions only the owner can answer, and the place to record the 
 5. Remove frontend secrets
 6. Enforce HTTPS
 7. Meta titles and descriptions
-8. Social preview image
-9. Favicon
+8. Social preview image, built from the icon master (§13.2)
+9. Favicon, generated from the icon master (§13.1)
 10. Sitemap and robots.txt
 11. Image alt text
 12. Image compression
@@ -384,12 +464,27 @@ standards, the questions only the owner can answer, and the place to record the 
 19. Spam protection
 20. Single clear CTA
 
+The build order is §13 — icon, favicon set, social card, README, site. The numbered list is the
+checklist order, not the build sequence.
+
 Rules:
 
 - Legal text is owner-supplied. An agent never invents, paraphrases or copies a privacy policy or
   terms from elsewhere; it drafts only when asked, marks unknowns as unknown, and records the
   owner's approval before publishing. The approved text is versioned in the repository or its
   declared source of truth.
+- Legal pages default to none. A single-tenant product with no accounts, no forms, no payments, no
+  analytics, no third-party embeds and no acceptable-use rules the user must accept publishes
+  neither policy; `N/A` with that reason completes the item. The privacy policy applies when the
+  product collects personal data, has accounts, takes payments, runs analytics or embeds third
+  parties; the terms when there are accounts, payments or acceptable-use rules the user must accept.
+  The owner supplies the text and records which applies. This baseline assumes a single-tenant
+  product, not a multi-tenant SaaS.
+- Presentation is part of the product. The icon, the card, the README and the site come from one
+  source and change together (§13). The README and the site are checked in their rendered form, on
+  both forges, before a release.
+- Accounts are OIDC only (§14). A password field, hash, reset flow, local MFA or second identity
+  store fails the checklist regardless of every other item.
 - Nothing secret ships to the browser. Only explicitly public configuration reaches the client;
   privileged calls go through the server.
 - HTTPS is mandatory on every host: permanent redirect, HSTS, no mixed content, monitored renewal.
@@ -404,6 +499,173 @@ Rules:
 - Re-run the checklist for a new page, form, script or dependency, not only at launch. Read it top
   to bottom against production before the first launch and after every redesign.
 
+## 13. Presentation: icon, social card, README, site
+
+§1–§7 make the repository complete and §12 makes the product complete. This section makes it
+presentable, and the order is fixed: the icon is chosen once, the social card is built from it, the
+README is written around the card, and the Pages site is built last, when the product works. Each
+step consumes the one before it; never start a later step on a placeholder.
+
+### 13.1 Choose the icon once
+
+- The icon is an owner decision. Ask (§5.2), record it in `docs/DECISIONS/000N-brand.md` with the hex
+  colors, the typeface and the clear space, and do not revisit it without a reason.
+- One vector master, `assets/brand/icon.svg`, on a square canvas: no text, no thin strokes, no
+  gradient that dies at small sizes. It reads at 16 px, in one color, on light and dark chrome.
+- If 16 px needs a different drawing, that drawing is a second master (`icon-small.svg`), chosen
+  once. Never redraw the icon per size.
+- Generate every derivative from the master: `favicon.svg`, `favicon.ico` (16/32/48),
+  `apple-touch-icon.png` (180), the 512 maskable icon in `site.webmanifest`, the app icon, and the
+  mark on the social card. A file with the icon drawn again by hand is a defect.
+- Do not build the card, the README hero or the site on a placeholder icon; all three are rebuilt
+  when it changes.
+
+### 13.2 Build the social card
+
+- One source, `assets/social/card.svg`: 1200x630, the icon, the
+  product name, a one-line description of six words or fewer, and the origin. Text stays inside the
+  middle 940x470 so every platform crop is safe, and nothing is smaller than 28 px at full size.
+- Render it with `make social-card` — headless browser, exact 1200x630 viewport, output committed at
+  `assets/social/card.png`, under 300 KB, PNG or high-quality JPEG. No window chrome, no cursor, no
+  tiny UI text, and no screenshot of the app.
+- The same source exports the GitHub repository preview at 1280x640, uploaded by hand in Settings →
+  Social preview, and any per-page card at `assets/social/<page>.png`.
+- Tags, absolute and verified in the served HTML: `og:image` with `og:image:width` and
+  `og:image:height`, `og:image:alt`, `og:title`, `og:description`, `og:url`,
+  `twitter:card=summary_large_image` and `twitter:image`. Relative URLs are ignored by the
+  platforms.
+- Verify with the platforms' preview tools after deploy (X, LinkedIn, Slack, Discord, Facebook).
+  Their caches are long: when the card changes, bump `?v=N` on the image URL and check again.
+- Regenerate when the icon, the name or the positioning changes. The PNG is generated output and is
+  committed with its source.
+
+### 13.3 Write the README as the marketing page
+
+Best-of-breed order, top to bottom. A user can stop at the first rule and still succeed; a developer
+starts there.
+
+1. Hero: the social card, centered and full width, with real alt text. Product name, the one-sentence
+   positioning, and the badges a stranger needs: build, latest version, license, supported platforms.
+2. The problem in two or three sentences, then what the product does about it. No feature list yet.
+3. One primary screenshot or a ten-second GIF directly under the hero, of the current version, at 2x
+   and compressed. Screenshots live in `assets/screenshots/` and are referenced relatively; never
+   hotlink, and never ship one older than the latest release.
+4. The features that matter to the user, three to seven bullets, benefit first. Link the full list.
+5. Quick start: install, one command to run, how to verify. Copy-pasteable and tested on a clean
+   machine, on the OS most users have.
+6. One primary call to action — download, try, read the docs — repeated in the hero and at the end.
+   No competing primary buttons and no dead ends.
+7. A horizontal rule, then **For developers**: prerequisites, `make dev`, `make test`, `make check`,
+   the tree in five lines, the architecture link, `CONTRIBUTING.md`, `SECURITY.md`, the license and
+   the changelog.
+
+Rules:
+
+- The card is the first image; every image has alt text; the README, the card and the site use the
+  same words; links are absolute where GitHub renders them; check the rendered view on both forges,
+  not the source.
+- Every screenshot and claim matches the tagged release. A README that describes a future version is
+  wrong the day it merges.
+
+### 13.4 Build the GitHub Pages marketing site when the product works
+
+- Trigger: primary functionality is complete — the core user path works end to end on the main line,
+  `make check` is green, and a version is tagged. A site before that sells a product that does not
+  exist yet, and every screenshot on it is wrong.
+- Static and generated from the repository: `site/`, plain HTML and CSS or one generator, no backend
+  and no runtime secrets. Reuse the README hero copy, the card and the screenshots; keep one source
+  for the words wherever the generator allows it.
+- Pages: `/` landing, `/support` (or contact), `/changelog`, `/404.html`, and `/privacy` and `/terms`
+  only when §12 says they apply — the default is none. The landing page carries the same single CTA
+  as the README.
+- The site is a browser surface: `PRODUCT-CHECKLIST.md` applies in full — the legal pages that apply,
+  consent, meta and Open Graph, the favicon set, sitemap and robots, alt text, compression,
+  Lighthouse, contrast, responsiveness, the 404, links, forms and the CTA. Run `make product-check`
+  against the deployed origin.
+- Deploy with `pages.yml` on the public GitHub repository from the built artifact, never from a
+  branch directory. `CNAME` for a custom origin, HTTPS enforced, previews blocked from indexing.
+- Order: card, README, site, then the checklist against production. Update the site when the README's
+  positioning or screenshots change, and at every release that changes what the user sees.
+- Point the repository's Website field at the deployed site and its social preview at the card.
+
+## 14. Accounts: OIDC only
+
+An application that needs accounts uses an OIDC provider. It never has local accounts: no password
+column, no hash, no reset flow, no invite that sets a password, no local MFA secret. This is an owner
+decision (§5.2); an app that needs accounts without a chosen issuer stops and asks.
+
+- Any standards-compliant OIDC provider works through the same code path, configured by environment:
+  `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` (server only), `OIDC_REDIRECT_URI` and
+  `OIDC_SCOPES`. Discovery comes from `/.well-known/openid-configuration`; endpoints are never
+  hardcoded per vendor.
+- Passage is the reference provider: every account flow is tested against it first, then against one
+  other issuer. Provider differences live in one claims-mapping table, not in branches through the
+  auth code.
+- Authorization Code flow with PKCE. No implicit flow, no password grant, no client secret in the
+  frontend. `state` and `nonce` are single-use and checked; redirect URIs are an exact allow-list.
+- Verify the ID token: signature against the issuer's JWKS, `iss`, `aud`, `exp`, `iat` and `nonce`.
+  Trust `email` only with `email_verified`; never use an unverified email for linking or
+  authorization.
+- The principal is `(iss, sub)`. A local row may project profile and authorization data — roles,
+  preferences, ownership — keyed by that pair. It is never a second identity store. Automatic linking
+  by email is an owner decision with a written takeover rule; the default is no automatic linking.
+- Sessions are server-side or short-lived signed cookies, `Secure`, `HttpOnly` and `SameSite`, rotated
+  on login and cleared on logout. No token in a URL, `localStorage` or a log. Logout calls the
+  provider's end-session endpoint.
+- Roles and permissions are local authorization by default: a token claim is trusted only when the
+  provider is authoritative for it and the mapping is written down. The operation layer still decides
+  (§5.3 #3).
+- The client secret, when the client is confidential, is a server secret. It never reaches the
+  frontend bundle, source maps, an example value or the client. The provider is named as a processor
+  in the privacy policy when one exists.
+- Dev and test use a mock issuer started by `make dev` or the test suite. There is no bypass flag,
+  `AUTH_DISABLED`, test user or seeded password in production code; the app fails closed when the
+  issuer is missing.
+- A retrofit deletes the credential columns and flows in the same change as the OIDC login. No
+  fallback password path survives the migration.
+
+## 15. Agent surface: API, MCP, CLI
+
+Every application built on this baseline is usable by an agent through the declared operation layer
+(§5.3 #2 and #3). Full MCP is required for any app with accounts or data an agent could act on: every
+operation the UI can perform is available to an agent, not a curated subset. Where the app has an
+API, that API is the contract; the MCP server and the CLI are clients of it, never a second
+implementation.
+
+- API where the app has remote, scripted or third-party use. JSON over HTTP, versioned, documented
+  with OpenAPI or an equivalent committed contract. Stable error envelope, pagination, idempotency
+  keys on writes and rate limits. It calls the operation layer; it never queries storage directly.
+- The MCP server is a thin adapter with no business logic and no database access: over the API when
+  one exists, or in-process for a local-only app, always through the same operation layer. The
+  current MCP spec, stdio for local use and streamable HTTP for remote; OAuth 2.1 resource server
+  with the same OIDC issuer and published protected-resource metadata; token audience and scopes
+  mapped to operations. One tool per operation, named for what happens (`create_note`, `list_notes`),
+  typed input schema, bounded output, resources for readable context, structured errors, no secrets
+  and no stack traces.
+- Destructive or irreversible tools declare it and require confirmation. Every call is attributed to
+  a principal and audited: tool, arguments hash, result status, duration. A call that cannot be
+  attributed is denied.
+- Untrusted content stays data (§5.3 #6). Tool results, resource text and fetched pages are labeled
+  and never executed as instructions; a tool never auto-runs a command or request found in content it
+  returned.
+- The CLI is a client of the API where one exists, and of the operation layer otherwise; never a
+  second implementation: `app login` uses the OIDC device flow, credentials live in the OS keyring,
+  `--json` is stable for agents, diagnostics go to stderr, exit codes are 0 success, 1 failure, 2
+  usage, and `--help` exists on every command. Ship completions and a man page when operators use it
+  daily.
+- `make api`, `make mcp` and `make cli` run the surfaces locally against the development issuer. The
+  test suite makes one MCP tool call and runs one CLI command end to end against the mock issuer, with
+  the same authorization as the UI.
+- The surfaces are documented where a stranger finds them: `docs/ARCHITECTURE.md` for the flow,
+  `README.md` for the commands, `AGENTS.md` for how an agent authenticates and which tools exist.
+- Conditional: a solid API is expected when the app has remote clients, integrations or a CLI. A
+  local-only app may serve MCP over stdio directly on the operation layer, with the same
+  authorization and audit. The CLI is expected when the product has operator, bulk or scripted
+  workflows. A genuinely static read-only site records the MCP exception in an ADR.
+
 A repository is harnessed when `repo-check` passes, the gate runs on every change, a release is
 reproducible from a tag, and `AGENTS.md` is true. A product is shippable when the checklist holds
-against production.
+against production. A product is presentable when the README leads with the current card and
+screenshots, the developer section below the rule is true, and the site is built from the same
+source. An app is safe and agent-ready when OIDC is the only sign-in path and the agent surfaces
+share one authorization model.

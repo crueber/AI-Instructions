@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 .PHONY: help dev fmt fmt-check lint test test-slow bench build check product-check repo-check \
-        release publish
+        social-card site api mcp cli release publish
 
 help: ## List every target
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -42,6 +42,21 @@ product-check: ## Verify the web product checklist, or skip when there is none
 	  exit 1; \
 	fi
 	@echo "product-check: no PRODUCT-CHECKLIST.md; skipped"
+
+social-card: ## Render assets/social/card.png from its source
+	@echo "TODO: render the 1200x630 card from assets/social/card.svg"
+
+site: ## Build site/ for GitHub Pages
+	@echo "TODO: build site/ from the marketing sources"
+
+api: ## Serve the HTTP API locally against the dev issuer
+	@echo "TODO: serve the API"
+
+mcp: ## Serve the MCP server locally over stdio
+	@echo "TODO: serve the MCP server against the local API"
+
+cli: ## Run the CLI against the local API
+	@echo "TODO: run the CLI against the local API"
 
 release: ## Build dist/ and SHA256SUMS from the tag
 	@echo "TODO: write dist/ and SHA256SUMS"
